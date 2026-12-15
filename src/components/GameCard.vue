@@ -14,20 +14,18 @@ function launchGame() {
 </script>
 
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden transition-transform hover:scale-105 hover:shadow-lg">
-    <div class="relative h-48 bg-gray-200 dark:bg-gray-700">
-      <img v-if="imageUrl" :src="imageUrl" alt="Game cover" class="w-full h-full object-cover" />
-      <div v-else class="flex items-center justify-center w-full h-full">
-        <span class="text-gray-400 dark:text-gray-500 text-lg">No image</span>
+  <div class="panel overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-2xl">
+    <div class="relative h-44 bg-surface-2">
+      <img v-if="imageUrl" :src="imageUrl" alt="Game cover" class="h-full w-full object-cover" />
+      <div v-else class="flex h-full w-full items-center justify-center">
+        <span class="text-sm text-faint">No image</span>
       </div>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent"></div>
     </div>
     <div class="p-4">
-      <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-2">{{ title }}</h3>
-      <p v-if="description" class="text-sm text-gray-600 dark:text-gray-300 mb-4">{{ description }}</p>
-      <button 
-        @click="launchGame" 
-        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded transition-colors"
-      >
+      <h3 class="mb-1 text-sm font-semibold text-ink">{{ title }}</h3>
+      <p v-if="description" class="mb-4 text-xs leading-relaxed text-muted">{{ description }}</p>
+      <button type="button" class="btn btn-primary w-full" @click="launchGame">
         Launch
       </button>
     </div>

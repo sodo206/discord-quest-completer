@@ -108,13 +108,15 @@ export function useFetchGameList() {
         }
 
         if (fetchError.value) {
-            await message('There was an error fetching the latest game list.' + fetchError.value, {
-                title: 'Game List Fetch Error',
-                kind: 'error',
-                buttons: {
-                    ok: 'OK'
-                }
-            });
+            try {
+                await message('There was an error fetching the latest game list.' + fetchError.value, {
+                    title: 'Game List Fetch Error',
+                    kind: 'error',
+                });
+            } catch {
+                // The dialog plugin is unavailable outside the Tauri runtime (e.g. browser preview).
+                addLog('error', 'Game list fetch dialog could not be shown.');
+            }
         }
 
         if (gameListGHMirror.value && gameListGHMirror.value?.length > 0 && isValidGameList(gameListGHMirror.value)) {

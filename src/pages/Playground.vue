@@ -1,43 +1,84 @@
 <template>
-    <div class="p-4 space-y-4 container mx-auto">
-        <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-            @click="discordTest">Discord Test
+    <div class="space-y-6">
+        <section class="panel p-5">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <span class="chip border-accent/30 bg-accent/10 text-[#c3b9ff]">
+                        <span class="dot text-accent"></span>
+                        Developer sandbox
+                    </span>
+                    <h2 class="mt-3 text-xl font-semibold tracking-tight text-ink">Playground</h2>
+                    <p class="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
+                        Poke the Discord RPC bridge with a hardcoded activity and watch what happens
+                        in the live console below.
+                    </p>
+                </div>
 
-            connected: {{ isConnected }}
-        </button>
-
-        <!-- Logs Section -->
-        <div class="mt-4 p-4 border rounded text-gray-700 dark:text-gray-300 dark:border-gray-600">
-            <div class="flex items-center justify-between mb-2">
-                <h2 class="text-lg font-semibold mb-2">Logs</h2>
-                <button class="mt-2 font-bold py-1 px-3 rounded dark:bg-gray-700 bg-gray-300 hover:bg-gray-400 text-sm"
-                    @click="clearLogs">Clear Logs</button>
+                <button type="button" class="btn" :class="isConnected ? 'btn-danger' : 'btn-primary'"
+                    @click="discordTest">
+                    <span class="dot"></span>
+                    {{ isConnected ? 'Disconnect' : 'Connect to Discord' }}
+                </button>
             </div>
 
-            <div class="max-h-64 overflow-y-auto p-2 rounded">
-                <!-- <div v-if="logs.length === 0" class="text-gray-400">No logs available.</div>
-                <ul v-else class="list-none">
-                    <li v-for="(log, index) in logs" :key="index" class="text-sm text-gray-400">{{ log }}</li>
-                </ul> -->
-                <div v-if="logs.length === 0" class="text-gray-400">No logs available.</div>
-                <ul v-else class="list-none">
-                    <li v-for="(log, index) in logs" :key="index" class="text-sm">
-                        <span class="text-gray-500">[{{ new Date(log.timestamp).toLocaleString() }}]</span>
-                        <span :class="{
-                            'text-blue-400': log.type === 'info',
-                            'text-red-400': log.type === 'error',
-                            'text-yellow-400': log.type === 'warning',
-                            'text-green-400': log.type === 'debug'
+            <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="panel-soft p-3">
+                    <div class="stat-label">Transport</div>
+                    <div class="mt-1 text-sm font-semibold text-ink">IPC / RPC</div>
+                </div>
+                <div class="panel-soft p-3">
+                    <div class="stat-label">App ID</div>
+                    <div class="mt-1 font-mono text-sm font-semibold text-ink">1361728268088381706</div>
+                </div>
+                <div class="panel-soft p-3">
+                    <div class="stat-label">State</div>
+                    <div class="mt-1 flex items-center gap-1.5 text-sm font-semibold"
+                        :class="isConnected ? 'text-success' : 'text-muted'">
+                        <span class="dot" :class="isConnected ? 'animate-pulse-soft' : ''"></span>
+                        {{ isConnected ? 'Connected' : 'Disconnected' }}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Logs Section -->
+        <section class="panel overflow-hidden">
+            <div class="flex items-center justify-between gap-3 border-b border-line/70 bg-surface-2/50 px-4 py-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-danger/80"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-warning/80"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-success/80"></span>
+                    <span class="ml-2 font-mono text-[0.7rem] text-faint">activity.log</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="chip !py-0.5 !text-[0.6rem]">{{ logs.length }} entries</span>
+                    <button type="button"
+                        class="btn btn-ghost !px-2.5 !py-1 !text-[0.66rem]"
+                        @click="clearLogs">Clear</button>
+                </div>
+            </div>
+
+            <div class="max-h-[24rem] min-h-[12rem] overflow-y-auto bg-void/60 p-4 font-mono text-[0.72rem] leading-relaxed">
+                <div v-if="logs.length === 0" class="flex h-full min-h-[9rem] flex-col items-center justify-center gap-1 text-center">
+                    <span class="text-faint">// no output yet</span>
+                    <span class="text-[0.66rem] text-faint/70">Connect to Discord to see activity here.</span>
+                </div>
+                <ul v-else class="space-y-1">
+                    <li v-for="(log, index) in logs" :key="index" class="flex gap-2">
+                        <span class="shrink-0 text-faint">[{{ new Date(log.timestamp).toLocaleTimeString() }}]</span>
+                        <span class="shrink-0 font-semibold" :class="{
+                            'text-[#7aa2ff]': log.type === 'info',
+                            'text-[#ff8fa3]': log.type === 'error',
+                            'text-[#f6d38a]': log.type === 'warning',
+                            'text-[#7ee7c0]': log.type === 'debug'
                         }">
-                            [{{ log.type.toUpperCase() }}]
+                            {{ log.type.toUpperCase() }}
                         </span>
-                        <span class="ml-1">{{ log.message }}</span>
+                        <span class="min-w-0 break-words text-muted">{{ log.message }}</span>
                     </li>
                 </ul>
             </div>
-
-
-        </div>
+        </section>
     </div>
 </template>
 

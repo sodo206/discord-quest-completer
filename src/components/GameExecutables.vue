@@ -1,54 +1,48 @@
 <template>
-    <div class="text-gray-500 dark:text-gray-400">
-        <p v-if="isMac" class="mb-3 text-xs text-gray-500 dark:text-gray-400">
+    <div>
+        <p v-if="isMac" class="mb-3 rounded-lg border border-line-soft bg-surface-2/50 px-3 py-2 text-[0.68rem] leading-relaxed text-muted">
             A small game window opens while playing. Discord on macOS usually only detects apps with a visible window.
         </p>
 
-        <h3 v-if="filteredExecutables.length > 0">
-            Select an executable to launch:
-        </h3>
+        <div class="mb-2 flex items-center justify-between gap-2">
+            <span class="label !text-[0.6rem]">Executables</span>
+            <span v-if="filteredExecutables.length > 0" class="text-[0.64rem] text-faint">
+                Pick one to launch
+            </span>
+        </div>
 
-        <p v-if="usingCrossPlatformFallback" class="text-xs mt-2 text-amber-600 dark:text-amber-400">
+        <p v-if="usingCrossPlatformFallback" class="mb-2 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-[0.68rem] leading-relaxed text-[#f6d38a]">
             No macOS executable is registered for this game. Using the Windows executable name as a fallback.
         </p>
 
-        <p v-if="filteredExecutables.length === 0" class="text-sm mt-2 text-yellow-500">
-            Either Discord has not registered any launchable executables for this game.
-            or there are no executables available for your platform ({{ currentPlatform }})
+        <p v-if="filteredExecutables.length === 0" class="rounded-lg border border-dashed border-line bg-surface-2/30 px-3 py-4 text-center text-[0.72rem] leading-relaxed text-muted">
+            Discord has not registered any launchable executables for this game,
+            or none are available for your platform ({{ currentPlatform }}).
         </p>
 
-        <div class="text-xs mt-2">
+        <div v-else class="space-y-2">
             <div v-for="(executable) in filteredExecutables" :key="executable.name"
-                class="grid grid-cols-[auto_1fr_auto] gap-2 items-center mb-2 w-full">
-                <div class="w-14 max-w-[80px]">
-                    <div class="bg-gray-200 dark:bg-gray-700 rounded-full px-2 py-1 w-fit">
-                        {{ executable.os }}
-                    </div>
-                </div>
+                class="flex items-center gap-2 rounded-xl border border-line-soft bg-surface-2/40 p-2 transition-colors hover:border-line hover:bg-surface-2/70">
+                <span class="shrink-0 rounded-md border border-line-soft bg-surface-3/80 px-1.5 py-0.5 font-mono text-[0.58rem] uppercase tracking-wide text-muted">
+                    {{ executable.os }}
+                </span>
 
                 <!-- Sections / Breadcrumbs must fade when too long -->
-                <div class="relative overflow-hidden ">
-                    <div class="flex flex-nowrap overflow-x-auto scrollbar-none max-w-full pr-4 fade-right">
-                        <div v-for="(section, i) in splitExecutableName(executable)" :key="i"
-                            class="text-center border border-gray-300 dark:border-gray-700 rounded-md px-2 py-1 mr-1 whitespace-nowrap">
-                            <span>{{ section }}</span>
-                        </div>
+                <div class="relative min-w-0 flex-1 overflow-hidden">
+                    <div class="fade-right flex flex-nowrap gap-1 overflow-x-auto scrollbar-none max-w-full pr-4">
+                        <span v-for="(section, i) in splitExecutableName(executable)" :key="i"
+                            class="whitespace-nowrap rounded-md border border-line-soft bg-surface-3/50 px-1.5 py-0.5 font-mono text-[0.64rem] text-muted">
+                            {{ section }}
+                        </span>
                     </div>
                 </div>
 
-                <div class="justify-self-end">
-                    <button class="text-white rounded-md px-3 py-1"
-                    :class="[
-                        {
-                            'bg-blue-500 hover:bg-blue-600': !gameActions?.isExecutableRunning(executable),
-                            'bg-red-500 hover:bg-red-600': gameActions?.isExecutableRunning(executable),
-                        },
-                    ]"
-                        @click="handleLaunch(executable)"
-                    >
-                        {{ gameActions?.isExecutableRunning(executable) ? 'Stop' : 'Play' }}
-                    </button>
-                </div>
+                <button type="button" class="btn shrink-0 !px-3 !py-1 !text-[0.68rem]"
+                    :class="gameActions?.isExecutableRunning(executable) ? 'btn-danger' : 'btn-primary'"
+                    @click="handleLaunch(executable)">
+                    <span class="dot"></span>
+                    {{ gameActions?.isExecutableRunning(executable) ? 'Stop' : 'Play' }}
+                </button>
             </div>
         </div>
     </div>
@@ -172,7 +166,7 @@ function handleLaunch(executable: GameExecutable) {
                 },
             });
         }
-     
+      
     }
     
 }

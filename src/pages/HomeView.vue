@@ -118,6 +118,8 @@ const selectedGame = computed(() => {
     return found || null;
 });
 
+const runningCount = computed(() => gameList.value.filter(game => game.is_running).length);
+
 function closeSearchResults() {
     searchResultsIsOpen.value = false;
 }
@@ -385,346 +387,376 @@ provide<GameActionsProvider>(GameActionsKey, {
 </script>
 
 <template>
-    <div class="container mx-auto px-4 py-8">
+    <div class="relative">
         <!-- Center dialog -->
-        <dialog id="dialog" class="dialogStyle inset-0 bg-gray-800 bg-opacity-50
-        border border-gray-300 dark:border-gray-600 rounded-lg
-        transition-opacity duration-300 ease-in-out z-50
-        "
-        style="left: 50%; top: 50%; transform: translate(-50%, -50%)"
-        ref="dialogRef">
-            <div class="flex flex-col items-center justify-center p-6" >
-                <div class="mb-4 text-gray-500 dark:text-gray-400">
-                    <div v-if="dialogKey === 'rpc_message_1'">
-                        <p>
-                        This is only a feature in development.  
-                        </p>
-                        <p class="my-2">
-                            It works but due to the nature that it tricks Discord into thinking you are playing a game
-                            by sending an RPC using actual game ID rather than letting Discord detect you have a game/application running. 
-                        </p>
-                        <p>
-                        This may flag your account as suspicious for self-botting.
-                        </p>
+        <dialog id="dialog" ref="dialogRef"
+            class="dialogStyle m-auto w-[min(92vw,30rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/70">
+            <div class="p-6">
+                <div class="flex items-start gap-3">
+                    <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-warning/25 bg-warning/10 text-warning">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+                            <path d="M12 9v4m0 4h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.4 0Z" />
+                        </svg>
                     </div>
-
-                    <div v-if="dialogKey === 'no_game_selected'">
-                        <p>
-                            No game selected. Please select a game from the list on the left.
+                    <div class="min-w-0">
+                        <h3 class="text-base font-semibold text-ink">
+                            {{ dialogKey === 'rpc_message_1' ? 'Experimental feature' : 'Heads up' }}
+                        </h3>
+                        <p class="mt-0.5 text-xs text-faint">
+                            {{ dialogKey === 'rpc_message_1'
+                                ? 'Read this before connecting to the Discord gateway.'
+                                : 'You need to pick a game first.' }}
                         </p>
                     </div>
                 </div>
-                <div class="gap-2 flex">
-                    <button
-                    
-                    class="
-                text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 
-                border border-gray-300 dark:border-gray-600 rounded-lg px-4 py-1"
-                @click="hideDialog()">
-                    <span  v-if="dialogKey == 'rpc_message_1'">
-                        Cancel 
-                    </span>
-                    <span v-else>OK</span>
-                </button>
-                
-                <button 
-                v-if="dialogKey === 'rpc_message_1'"
-                class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 
-                border border-gray-300 dark:border-gray-600 rounded-lg px-4 py-1"
-                @click="continueRPCRisk(selectedGame)">
-                    Accept risk and continue
-                </button>
+
+                <div class="mt-4 space-y-2.5 text-sm leading-relaxed text-muted">
+                    <template v-if="dialogKey === 'rpc_message_1'">
+                        <p>This is only a feature in development.</p>
+                        <p>
+                            It works, but it tricks Discord into thinking you are playing a game by sending an RPC
+                            using an actual game ID instead of letting Discord detect a running game.
+                        </p>
+                        <p class="rounded-lg border border-danger/25 bg-danger/10 px-3 py-2 text-[0.8rem] text-[#ffc2ca]">
+                            This may flag your account as suspicious for self-botting.
+                        </p>
+                    </template>
+
+                    <template v-else-if="dialogKey === 'no_game_selected'">
+                        <p>No game selected. Please select a game from your list first.</p>
+                    </template>
+                </div>
+
+                <div class="mt-6 flex justify-end gap-2">
+                    <button type="button" class="btn btn-ghost" @click="hideDialog()">
+                        {{ dialogKey === 'rpc_message_1' ? 'Cancel' : 'OK' }}
+                    </button>
+                    <button v-if="dialogKey === 'rpc_message_1'" type="button" class="btn btn-primary"
+                        @click="continueRPCRisk(selectedGame)">
+                        Accept risk &amp; continue
+                    </button>
                 </div>
             </div>
         </dialog>
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-6 text-center">
-            Handler
-        </h1>
 
-        <!-- refetch game list fetch status. will appear on top left -->
-        <Transition 
-            enter-active-class="transition-opacity duration-300 delay-100 ease-in-out"
-            leave-active-class="transition-opacity duration-600 delay-100 ease-in-out"  
-            enter-from-class="opacity-0 translate-y-2 ease-in-out"
-            enter-to-class="opacity-100 translate-y-0 ease-in-out"
-        >
-            <div class="absolute top-20 left-4 z-20 " v-if="shouldShowNotificationContainer && !allFetchDone">
-                <!-- Fetching from mirror loading indicator --> 
-                <Transition 
-                    enter-active-class="transition-opacity duration-300 delay-100 ease-in-out"
-                    leave-active-class="transition-opacity duration-600 delay-100 ease-in-out"  
-                    enter-from-class="opacity-0 translate-y-2 ease-in-out"
-                    enter-to-class="opacity-100 translate-y-0 ease-in-out"
-                >
-                    <div v-if="isLoadingGH" class="text-sm text-gray-500 dark:text-gray-400">
-                        Fetching game list from GitHub mirror... 
-                      <div class="border-full h-2 w-2 bg-green-500 rounded-full inline-block ml-2 animate-pulse"></div>
-                    </div>
-                </Transition>
-                <TimedNotification
-                    :is-ready="isReadyGH" 
-                    :duration="1500"
-                    container-class="text-sm text-gray-500 dark:text-gray-400"
-                > 
-                    Game list from mirror fetched <span class="text-green-400">✓</span>
-                </TimedNotification>
+        <!-- Game list fetch status -->
+        <div class="fixed bottom-20 right-6 z-40 w-80 space-y-2" v-if="shouldShowNotificationContainer && !allFetchDone">
+            <div class="panel-soft space-y-2 p-3 text-[0.72rem] text-muted shadow-xl shadow-black/50">
+                <div class="label !text-[0.6rem]">Syncing game list</div>
 
-                <!-- Fetching from Discord loading indicator -->
-                <Transition 
-                    enter-active-class="transition-opacity duration-300 delay-100 ease-in-out"
-                    leave-active-class="transition-opacity duration-600 delay-100 ease-in-out"  
-                    enter-from-class="opacity-0 translate-y-2 ease-in-out"
-                    enter-to-class="opacity-100 translate-y-0 ease-in-out"
-                >
-                    <div v-if="isLoadingDiscord" class="text-sm text-gray-500 dark:text-gray-400">
-                        Fetching game list directly from Discord...
-                        <div class="border-full h-2 w-2 bg-green-500 rounded-full inline-block ml-2 animate-pulse"></div>
-                    </div>
-                </Transition>
-                <TimedNotification
-                    :is-ready="isReadyDiscord" 
-                    :duration="1500"
-                    container-class="text-sm text-gray-500 dark:text-gray-400"
-                > 
-                    Game list from Discord fetched <span class="text-green-400">✓</span>
-                </TimedNotification>
+                <div class="flex items-center gap-2">
+                    <span v-if="isLoadingGH" class="dot animate-pulse-soft text-accent"></span>
+                    <span v-else class="dot text-success"></span>
+                    <Transition enter-active-class="transition-opacity duration-300" leave-active-class="transition-opacity duration-300"
+                        enter-from-class="opacity-0" leave-to-class="opacity-0">
+                        <span v-if="isLoadingGH">Fetching from GitHub mirror...</span>
+                    </Transition>
+                    <TimedNotification :is-ready="isReadyGH" :duration="1500" container-class="text-success">
+                        Mirror fetched
+                    </TimedNotification>
+                </div>
 
-                
-                <!-- Fetching from bundled loading indicator -->
-                <Transition 
-                    enter-active-class="transition-opacity duration-300 delay-100 ease-in-out"
-                    leave-active-class="transition-opacity duration-600 delay-100 ease-in-out"  
-                    enter-from-class="opacity-0 translate-y-2 ease-in-out"
-                    enter-to-class="opacity-100 translate-y-0 ease-in-out"
-                >
-                    <div v-if="isLoadingBundled" class="text-sm text-gray-500 dark:text-gray-400">
-                        Fetching game list from bundled game list...
-                        <div class="border-full h-2 w-2 bg-green-500 rounded-full inline-block ml-2 animate-pulse"></div>
-                    </div>
-                </Transition>
-                <TimedNotification
-                    :is-ready="isReadyBundled" 
-                    :duration="1500"
-                    container-class="text-sm text-gray-500 dark:text-gray-400"
-                > 
-                    Game list from bundle pre-loaded <span class="text-green-400">✓</span>
-                </TimedNotification>
+                <div class="flex items-center gap-2">
+                    <span v-if="isLoadingDiscord" class="dot animate-pulse-soft text-accent"></span>
+                    <span v-else class="dot text-faint"></span>
+                    <Transition enter-active-class="transition-opacity duration-300" leave-active-class="transition-opacity duration-300"
+                        enter-from-class="opacity-0" leave-to-class="opacity-0">
+                        <span v-if="isLoadingDiscord">Fetching from Discord...</span>
+                    </Transition>
+                    <TimedNotification :is-ready="isReadyDiscord" :duration="1500" container-class="text-success">
+                        Discord fetched
+                    </TimedNotification>
+                </div>
 
-            </div>
-        </Transition>
-
-        <!-- Search Bar -->
-        <div class="mb-8">
-            <div class="relative" ref="searchResultContainerRef">
-               <div>
-                 <input v-model="searchQuery" type="text" placeholder="Search Discord Verified games..."
-                    class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white"
-                    @focus="openSearchResults" @blur="handleSearchBlur" />
-
-                <!-- buttons to refetch game list -->
-                <button
-                    @click="fetchGameList()"
-                    class="absolute right-0 top-1/2 transform -translate-y-1/2 px-3 mr-2 py-1 text-sm bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 text-gray-700 dark:text-white rounded-md">
-                    <span class="wrap whitespace-nowrap text-xs">
-                        Refetch Game List
-                    </span>
-                </button>   
-               </div>
-                <div v-if="searchResultsIsOpen" @click="isOnSearchResults = true"
-                    class="absolute z-50 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                    <div v-if="searchResults.length > 0">
-                        <div v-for="game in searchResults" :key="game.item.id"
-                            class="p-3 hover:bg-gray-100 dark:hover:bg-gray-700 border-b border-gray-200 dark:border-gray-700 last:border-b-0">
-                            <div class="flex justify-between items-center">
-                                <div>
-                                    <div class="font-medium text-gray-800 dark:text-white">
-                                        {{ game.item.name }}
-                                    </div>
-                                    <div class="text-sm text-gray-500 dark:text-gray-400">ID: {{ game.item.id }}</div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400">
-                                        Executables:
-                                        <ul class="list-disc list-inside">
-                                            <li v-for="exe in game.item.executables" :key="exe.name"
-                                                class="text-gray-500 dark:text-gray-400">
-                                                <span class="font-mono">
-                                                {{ exe.name }}
-                                                ({{ exe.os }})</span>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
-                                <button @click="addGameToList(game.item)"
-                                    class="ml-2 px-3 py-1 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-md">
-                                    Add game to list
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Some help -->
-                    <div v-if="searchResults.length === 0"
-                        class="p-3 hover:bg-gray-100 dark:hover:bg-gray-700 border-b border-gray-200 dark:border-gray-700 last:border-b-0 text-gray-500 dark:text-gray-400">
-                        Search for games by name. <br>
-                        Click "Add game to list" to add them to your selected games.
-                    </div>
+                <div class="flex items-center gap-2">
+                    <span v-if="isLoadingBundled" class="dot animate-pulse-soft text-accent"></span>
+                    <span v-else class="dot text-faint"></span>
+                    <Transition enter-active-class="transition-opacity duration-300" leave-active-class="transition-opacity duration-300"
+                        enter-from-class="opacity-0" leave-to-class="opacity-0">
+                        <span v-if="isLoadingBundled">Loading bundled list...</span>
+                    </Transition>
+                    <TimedNotification :is-ready="isReadyBundled" :duration="1500" container-class="text-success">
+                        Bundle loaded
+                    </TimedNotification>
                 </div>
             </div>
         </div>
 
-        <!-- Two-Column Layout with right fixed column -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
-            <!-- Left Column: Selected Games (scrollable) -->
-            <!--  max-h-[70vh] overflow-y-auto : add these somewhere to just scroll the content  -->
-            <div class="bg-white dark:bg-gray-800 p-4 rounded-lg shadow">
-                <h2
-                    class="text-xl font-bold text-gray-900 dark:text-white mb-4 sticky top-0 bg-white dark:bg-gray-800 py-2 z-10">
-                    Games</h2>
-                <div v-if="gameList.length === 0" class="text-gray-500 dark:text-gray-400 text-center py-8">
-                    No games selected. Search and add games from the search bar.
+        <!-- Hero -->
+        <section class="mb-8 flex flex-wrap items-end justify-between gap-6">
+            <div class="max-w-xl">
+                <span class="chip border-accent/30 bg-accent/10 text-[#c3b9ff]">
+                    <span class="dot text-success"></span>
+                    Discord verified library
+                </span>
+                <h2 class="mt-4 text-[2.05rem] font-semibold leading-[1.08] tracking-tight sm:text-[2.5rem]">
+                    Complete quests.<br />
+                    <span class="text-gradient">Skip the downloads.</span>
+                </h2>
+                <p class="mt-3 max-w-lg text-sm leading-relaxed text-muted">
+                    Launch lightweight stand-ins for verified games, keep Discord's presence happy
+                    and finish quests without installing gigabytes of game files.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+                <div class="stat">
+                    <div class="stat-value">{{ gameDB.length.toLocaleString() }}</div>
+                    <div class="stat-label">Games</div>
                 </div>
-                <div v-else class="space-y-4">
-                    <div v-for="game in gameList" :key="game.id" 
-                        class="p-3 border border-gray-200 dark:border-gray-700 rounded-lg
-                        hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors 
-                        duration-200 ease-in-out" 
-                        :class="[
-                            {
-                                'ring-1 ring-violet-500/40 shadow-[0px_0px_8px_2px_#8e51ff50] bg-gray-100 dark:bg-gray-700/40': selectedGame?.uid === game.uid,
-                            }
-                        ]" @click="selectGame(game)"
-                    >
-                        <div class="flex justify-between items-center">
-                            <div class="flex items-center gap-1">
-                                <div class="font-medium text-gray-800 dark:text-white">{{ game.name }}</div>
-                                <div class="relative inline-flex items-center">
-                                    <div class="w-2 h-2 bg-white absolute rounded-full" style="left: 50%; top: 50%; transform: translate(-50%, -50%)"></div>
-                                    <div class="relative inline-block">
-                                     <IconVerified class="w-5 h-5 text-indigo-500 dark:text-indigo-400"></IconVerified>
-                                    </div>
+                <div class="stat">
+                    <div class="stat-value">{{ gameList.length }}</div>
+                    <div class="stat-label">In list</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" :class="runningCount > 0 ? 'text-success' : 'text-muted'">{{ runningCount }}</div>
+                    <div class="stat-label">Running</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Search Bar -->
+        <section class="mb-7">
+            <div class="relative" ref="searchResultContainerRef">
+                <div class="relative">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round" aria-hidden="true"
+                        class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-faint">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.2-3.2" />
+                    </svg>
+                    <input v-model="searchQuery" type="text" placeholder="Search Discord verified games..."
+                        class="field pl-11 pr-[9.5rem]"
+                        @focus="openSearchResults" @blur="handleSearchBlur" />
+
+                    <div class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-2">
+                        <span class="hidden text-[0.65rem] text-faint lg:block">fuzzy search</span>
+                        <button type="button" @click="fetchGameList()"
+                            class="btn btn-ghost !px-3 !py-1.5 !text-[0.7rem]">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true">
+                                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                <path d="M21 3v6h-6" />
+                            </svg>
+                            Refetch
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="searchResultsIsOpen" @click="isOnSearchResults = true"
+                    class="panel absolute z-50 mt-2 max-h-[22rem] w-full overflow-y-auto !rounded-xl p-0 shadow-2xl shadow-black/60">
+                    <template v-if="searchResults.length > 0">
+                        <div v-for="result in searchResults" :key="result.item.id"
+                            class="flex items-center gap-3 border-b border-line-soft px-4 py-3 last:border-b-0 hover:bg-white/[0.03]">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="truncate text-sm font-semibold text-ink">{{ result.item.name }}</span>
+                                    <IconVerified class="h-3.5 w-3.5 shrink-0 text-accent" />
+                                </div>
+                                <div class="mt-0.5 font-mono text-[0.66rem] text-faint">ID {{ result.item.id }}</div>
+                                <div class="mt-1.5 flex flex-wrap gap-1">
+                                    <span v-for="exe in result.item.executables.slice(0, 4)" :key="exe.name"
+                                        class="rounded-md border border-line-soft bg-surface-3/60 px-1.5 py-0.5 font-mono text-[0.62rem] text-muted">
+                                        {{ exe.name }}
+                                    </span>
+                                    <span v-if="result.item.executables.length > 4"
+                                        class="rounded-md border border-line-soft bg-surface-3/60 px-1.5 py-0.5 font-mono text-[0.62rem] text-faint">
+                                        +{{ result.item.executables.length - 4 }}
+                                    </span>
                                 </div>
                             </div>
-                            <button @click="removeGameFromList(game)" class="text-red-300 hover:text-red-400"
-                                v-if="!game.is_running"> 
-                                Remove
+                            <button type="button" @click="addGameToList(result.item)"
+                                class="btn btn-primary !px-3 !py-1.5 !text-[0.7rem]">
+                                Add
                             </button>
                         </div>
-                        <div class="flex space-x-2 mt-2">
-                            <!-- Previously play button was here -->
-                            <div class="text-sm text-green-500 dark:text-green-400" v-if="game.is_running">
-                                Running
+                    </template>
+
+                    <div v-else class="flex items-start gap-3 px-4 py-5 text-sm text-muted">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 h-4 w-4 shrink-0 text-faint"
+                            aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 8h.01M11 12h1v4h1" />
+                        </svg>
+                        <p>
+                            Start typing a game name to search the Discord verified library.<br />
+                            Press <span class="font-semibold text-ink">Add</span> to keep it in your list.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Two-Column Layout -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <!-- Left Column: Selected Games -->
+            <section class="panel p-5 lg:col-span-7">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-semibold tracking-tight text-ink">Your games</h2>
+                        <span class="chip !py-0.5 !text-[0.62rem]">{{ gameList.length }}</span>
+                    </div>
+                    <span v-if="gameList.length > 0" class="text-[0.68rem] text-faint">Click a game to configure it</span>
+                </div>
+
+                <div v-if="gameList.length === 0"
+                    class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-surface-2/30 px-6 py-12 text-center">
+                    <div class="grid h-12 w-12 place-items-center rounded-2xl border border-line bg-surface-2 text-faint">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                            stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true">
+                            <path d="M6 11h4m-2-2v4m9-1h.01M18.5 8.5h.01" />
+                            <path d="M7.5 18h9a5 5 0 0 0 4.9-4l.5-4a3 3 0 0 0-5.2-2.3L15 9.5H9L7.3 7.7A3 3 0 0 0 2.1 10l.5 4a5 5 0 0 0 4.9 4Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-ink">No games yet</p>
+                        <p class="mt-1 text-xs text-muted">Search above and add a verified game to get started.</p>
+                    </div>
+                </div>
+
+                <div v-else class="space-y-2.5">
+                    <div v-for="game in gameList" :key="game.id" role="button" tabindex="0"
+                        class="group flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all duration-150"
+                        :class="selectedGame?.uid === game.uid
+                            ? 'border-accent/60 bg-accent/[0.08] ring-glow'
+                            : 'border-line-soft bg-surface-2/40 hover:border-line hover:bg-surface-2'"
+                        @click="selectGame(game)" @keydown.enter="selectGame(game)">
+                        <div class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/5 bg-gradient-to-br from-accent/25 to-accent-2/10 text-[#b9b0ff]">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                stroke-linecap="round" stroke-linejoin="round" class="h-4.5 w-4.5" aria-hidden="true">
+                                <path d="M6 11h4m-2-2v4m9-1h.01M18.5 8.5h.01" />
+                                <path d="M7.5 18h9a5 5 0 0 0 4.9-4l.5-4a3 3 0 0 0-5.2-2.3L15 9.5H9L7.3 7.7A3 3 0 0 0 2.1 10l.5 4a5 5 0 0 0 4.9 4Z" />
+                            </svg>
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="truncate text-sm font-semibold text-ink">{{ game.name }}</span>
+                                <IconVerified class="h-3.5 w-3.5 shrink-0 text-accent" />
+                            </div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[0.66rem] text-faint">
+                                <span class="font-mono">ID {{ game.id }}</span>
+                                <span v-if="game.is_running" class="inline-flex items-center gap-1 text-success">
+                                    <span class="dot"></span> running
+                                </span>
+                                <span v-else-if="game.is_installed" class="inline-flex items-center gap-1 text-muted">
+                                    <span class="dot"></span> installed
+                                </span>
                             </div>
                         </div>
+
+                        <button v-if="!game.is_running" type="button" @click.stop="removeGameFromList(game)"
+                            class="btn btn-danger !px-2.5 !py-1 !text-[0.66rem] opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
+                            title="Remove game from list">
+                            Remove
+                        </button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- Right Column: Game Actions (fixed position) -->
-            <div class="bg-white dark:bg-gray-800 p-4 rounded-lg shadow md:sticky md:top-4 self-start" :key="forceRerenderKey">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-4">Game Actions</h2>
-                <div class="space-y-4">
-                    <div class="text-gray-500 dark:text-gray-400 mb-2 text-sm" v-if="!selectedGame || selectedGame === null">
-                        Select a game from the left to perform actions.
+            <!-- Right Column: Game Actions -->
+            <aside class="space-y-5 self-start lg:sticky lg:top-2 lg:col-span-5">
+                <section class="panel p-5" :key="forceRerenderKey">
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="text-sm font-semibold tracking-tight text-ink">Game actions</h2>
+                        <span class="chip !py-0.5 !text-[0.62rem]">
+                            <span class="dot" :class="isConnectedToRPC ? 'text-success' : 'text-faint'"></span>
+                            {{ isConnectedToRPC ? 'RPC connected' : 'RPC idle' }}
+                        </span>
                     </div>
-                    
-                    <div v-if="selectedGame" class="text-gray-500 dark:text-gray-400 mb-4 text-sm">
-                        <strong>Name:</strong> {{ selectedGame.name }}<br>
-                        <strong>ID:</strong> {{ selectedGame.id }}<br>
-                        <strong v-if="selectedGame.aliases && selectedGame.aliases.length > 0">Aliases:</strong>
-                        <ul v-if="selectedGame.aliases && selectedGame.aliases.length > 0" class="list-disc list-inside" >
-                            <li v-for="alias in selectedGame.aliases" :key="alias"
-                                class="text-gray-500 dark:text-gray-400">
-                                <span class="font-mono">{{ alias }}</span>
-                            </li>
-                        </ul>
+
+                    <div v-if="!selectedGame" class="rounded-xl border border-dashed border-line bg-surface-2/30 px-4 py-6 text-center text-xs text-muted">
+                        Select a game from the list to launch executables and manage its presence.
                     </div>
-                    <button @click="handleTestRPC(selectedGame)"
-                        class="w-full py-2 rounded-lg bg-gray-600 hover:bg-gray-700 text-white">
-                        {{ isConnecting || isConnectedToRPC ? 'Disconnect to Discord Gateway' : 'Test RPC' }}
-                    </button>
 
-                    <!-- <button :disabled="!canCreateDummyGame(selectedGame)" @click="createDummyGame(selectedGame)" class="w-full py-2 rounded-lg"
-                        :class="[
-                            canCreateDummyGame(selectedGame)
-                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                                : 'bg-indigo-400 cursor-not-allowed text-gray-200'
-                        ]">
-                        Create Dummy Game
-                    </button> -->
+                    <template v-else>
+                        <div class="rounded-xl border border-line-soft bg-surface-2/50 p-3.5">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <h3 class="truncate text-base font-semibold text-ink">{{ selectedGame.name }}</h3>
+                                        <IconVerified class="h-4 w-4 shrink-0 text-accent" />
+                                    </div>
+                                    <div class="mt-1 font-mono text-[0.66rem] text-faint">App ID {{ selectedGame.id }}</div>
+                                </div>
+                                <span class="chip shrink-0" :class="selectedGame.is_running ? 'border-success/30 bg-success/10 text-success' : ''">
+                                    <span class="dot"></span>
+                                    {{ selectedGame.is_running ? 'Running' : (selectedGame.is_installed ? 'Installed' : 'Not installed') }}
+                                </span>
+                            </div>
 
-                    <!-- divider -->
-                    <div class="border-t border-gray-200 dark:border-gray-700 my-4"></div>
+                            <div v-if="selectedGame.aliases && selectedGame.aliases.length > 0" class="mt-3 flex flex-wrap gap-1.5">
+                                <span v-for="alias in selectedGame.aliases" :key="alias"
+                                    class="rounded-md border border-line-soft bg-surface-3/60 px-1.5 py-0.5 font-mono text-[0.62rem] text-muted">
+                                    {{ alias }}
+                                </span>
+                            </div>
+                        </div>
 
-                    <GameExecutables v-if="selectedGame" :game="selectedGame" 
-                        @play="playGame"
-                        @stop="stopPlaying"
-                        @install_and_play="installAndPlay"
-                    />
+                        <button type="button" @click="handleTestRPC(selectedGame)"
+                            class="btn mt-3 w-full"
+                            :class="isConnectedToRPC ? 'btn-danger' : 'btn-ghost'">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+                                <path d="M8 12h8m-3-3 3 3-3 3" />
+                                <circle cx="12" cy="12" r="9" />
+                            </svg>
+                            {{ isConnecting || isConnectedToRPC ? 'Disconnect from Discord Gateway' : 'Test Rich Presence' }}
+                        </button>
 
-                    <!-- <button @click="playGame(selectedGame)" :disabled="!canPlayGame(selectedGame)"
-                        class="w-full py-2 rounded-lg" :class="[
-                            !canPlayGame(selectedGame)
-                                ? 'bg-green-400 cursor-not-allowed text-gray-100'
-                                : 'bg-green-600 hover:bg-green-600 text-white'
-                        ]">
-                        {{ currentlyPlaying === selectedGame?.id ? 'Playing...' : 'Play' }}
-                    </button>
+                        <div class="my-4 h-px bg-line/70"></div>
 
-                    <button @click="stopPlaying(selectedGame)" :disabled="!selectedGame?.is_running" :class="[
-                        'w-full py-2 rounded-lg',
-                        !selectedGame?.is_running
-                            ? 'bg-gray-400 cursor-not-allowed text-gray-200'
-                            : 'bg-red-600 hover:bg-red-700 text-white'
-                    ]">
-                        Stop Playing
-                    </button> -->
-                </div>
+                        <GameExecutables :game="selectedGame"
+                            @play="playGame"
+                            @stop="stopPlaying"
+                            @install_and_play="installAndPlay"
+                        />
+                    </template>
 
-                <!-- Divider -->
-                <div class="border-t border-gray-200 dark:border-gray-700 my-5"></div>
+                    <div class="my-4 h-px bg-line/70"></div>
 
-                <div class="mt-6 p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-                    <h3 class="font-medium text-gray-800 dark:text-white mb-2">Status</h3>
-                    <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">
-                        Check Discord to see if it displays that you are playing a game.
+                    <div class="rounded-xl border border-line-soft bg-surface-2/40 p-3.5">
+                        <div class="mb-1.5 flex items-center gap-2">
+                            <span class="label !text-[0.6rem]">Status</span>
+                            <span v-if="currentlyPlaying" class="inline-flex items-center gap-1 text-[0.66rem] font-semibold text-success">
+                                <span class="dot animate-pulse-soft"></span> live
+                            </span>
+                        </div>
+                        <p class="text-[0.72rem] leading-relaxed text-faint">
+                            Check Discord to confirm it shows you are playing a game.
+                        </p>
+                        <p v-if="currentlyPlaying" class="mt-2 text-sm text-muted">
+                            Currently playing:
+                            <span class="font-semibold text-success">{{ gameList.find(g => g.id === currentlyPlaying)?.name }}</span>
+                        </p>
+                        <p v-else class="mt-2 text-sm text-muted">Not playing any game</p>
                     </div>
-                    <div v-if="currentlyPlaying" class="text-gray-500 dark:text-gray-400">
-                        Currently playing: <span class="text-green-600"> {{gameList.find(g => g.id ===
-                            currentlyPlaying)?.name }}</span>
-                    </div>
-                    <div v-else class="text-gray-500 dark:text-gray-400">
-                        Not playing any game
-                    </div>
-                </div>
-
-                <div v-if="selectedGame" class="my-4">
-                    <h3 class="font-medium text-gray-800 dark:text-white mb-2">Game Info</h3>
-                    <!-- Game info -->
-                    <!-- <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">
-                    
-                        <strong>Aliases:</strong>
-                        <ul class="list-disc list-inside">
-                            <li v-for="alias in selectedGame.aliases" :key="alias"
-                                class="text-gray-500 dark:text-gray-400">
-                                <span class="font-mono">{{ alias }}</span>
-                            </li>
-                        </ul>
-                        <strong>Executables:</strong>
-                        <ul class="list-disc list-inside">
-                            <li v-for="exe in getExecutables(selectedGame)" :key="exe"
-                                class="text-gray-500 dark:text-gray-400">
-                                <span class="font-mono">{{ exe }}</span>
-                            </li>
-                        </ul>
-                    </div> -->
-                </div>
-            </div>
+                </section>
+            </aside>
         </div>
     </div>
 </template>
 
 <style scoped>
-@reference "../theme/style.css";
-
 .dialogStyle::backdrop {
-    @apply bg-black/70 backdrop-blur-xs;
+    background: rgba(3, 6, 12, 0.72);
+    backdrop-filter: blur(8px);
+}
+
+.dialogStyle[open] {
+    animation: dialog-in 180ms ease-out;
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 </style>
